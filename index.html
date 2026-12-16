@@ -1384,6 +1384,7 @@ function toggleMic(){
   }
 }
 
+window.addEventListener('voiceSpell',e=>tryCast(e.detail));
 function tryCast(raw){
   const said=String(raw||'').toLowerCase().replace(/ё/g,'е').trim();
   if(!said){ closeMenu(false); return; }
@@ -1703,6 +1704,29 @@ function start(){
   });
 }
 function stop(){on=false;starting=false;pending=false;try{if(rec)rec.stop();}catch(e){}hud('🎙 выкл — R вкл',0);}
+holdVoice(); return;
+function holdVoice(){
+ let held=false, active=null, retries=0, text='';
+ const idle='Удерживай R для речи';
+ function show(s){const el=document.getElementById('micState');if(el)el.textContent=s;}
+ function finish(){if(active)return;const word=text;text='';show(idle);if(word)window.dispatchEvent(new CustomEvent('voiceSpell',{detail:word}));}
+ function listen(){
+ if(!held||active)return;
+ if(!SR){held=false;show('Открой игру в Chrome');return;}
+ const r=active=new SR();r.lang='ru-RU';r.continuous=true;r.interimResults=true;
+ show('Подключение…');
+ r.onstart=()=>{if(!held){r.stop();return;}show('Слушаю · отпусти R');};
+ r.onresult=e=>{const t=Array.from(e.results,x=>x[0].transcript).join(' ').trim();if(t)text=t;};
+ r.onerror=e=>{if(['no-speech','aborted'].includes(e.error))return;active=null;held=false;text='';show(e.error==='not-allowed'?'Разреши микрофон в Chrome':'Ошибка речи: '+e.error);};
+ r.onend=()=>{if(active!==r)return;active=null;if(!held)return finish();if(++retries<=3)setTimeout(listen,250);else{held=false;text='';show('Связь прервана · зажми R снова');}};
+ try{r.start()}catch(e){active=null;held=false;show('Ошибка: '+e.name)}
+ }
+ function release(){if(!held)return;held=false;if(!active)return finish();show('Распознаю…');try{active.stop()}catch{active.abort()}}
+ window.addEventListener('keydown',e=>{if(e.code!=='KeyR'||e.ctrlKey||e.metaKey||e.altKey||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;e.stopImmediatePropagation();e.preventDefault();if(e.repeat||held||active)return;held=true;retries=0;text='';listen()},true);
+ window.addEventListener('keyup',e=>{if(e.code==='KeyR'){e.stopImmediatePropagation();release()}},true);
+ function cancel(){held=false;text='';const r=active;active=null;if(r)r.abort();show(idle)}
+ window.addEventListener('blur',cancel);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});show(idle);
+}
 window.startListening=function(){start();};
 window.stopListening=function(){};
 window.toggleMic=window.toggleMic||function(){if(on)stop();else start();};
