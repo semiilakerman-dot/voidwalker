@@ -1353,7 +1353,7 @@ document.getElementById('again').addEventListener('click',restartGame);
 
 addEventListener('keydown',function(e){
   if(e.code==='Space'){ e.preventDefault(); if(menuOpen) closeMenu(false); else openMenu(); return; }
-  if(e.code==='KeyR'){ if(e.repeat) return; if(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return; e.preventDefault(); if(micHeld) stopListening(); else startListening(); return; }
+  if(e.code==='KeyR') return;
   keys[e.code]=true;
 });
 addEventListener('keyup',function(e){
@@ -1709,15 +1709,16 @@ function holdVoice(){
  let held=false, active=null, retries=0, text='';
  const idle='Удерживай R для речи';
  function show(s){const el=document.getElementById('micState');if(el)el.textContent=s;}
- function finish(){if(active)return;const word=text;text='';show(idle);if(word)window.dispatchEvent(new CustomEvent('voiceSpell',{detail:word}));}
+ const commands=new Map(Object.entries({titanic:'титаник',ship:'лайнер','black hole':'чёрная дыра',disintegration:'распад',rock:'камень',stone:'камень',meteor:'метеор',starfall:'звездопад',lightning:'молния',thunder:'гром',ice:'мороз',fire:'огонь',inferno:'инферно',earthquake:'разлом',gravity:'гравитация',annihilation:'ничто',vampire:'вампир',ghost:'призрак',dragon:'дракон',snake:'змея',poison:'яд',radiation:'радиац',explosion:'взрыв',bomb:'бомба',nuke:'ядер',sleep:'сон',paralysis:'паралич',time:'время',teleport:'телепорт',shield:'щит',heal:'жизнь',speed:'ветер',darkness:'тьма',light:'свет',dawn:'заря',sacrifice:'жертв',bones:'скелет',sandstorm:'песок',tornado:'торнадо',tsunami:'цунами',hammer:'молот',spear:'копь',sword:'меч',arrows:'стрел',spikes:'шип',lava:'лава',demon:'демон',angel:'ангел',moon:'луна',sun:'корона',titan:'титан',harvest:'жатва',apocalypse:'апокалипсис'}));
+ function finish(){if(active)return;const word=text;text='';show(word?'Распознано: '+word:'Речь не распознана · повтори с R');if(word)window.dispatchEvent(new CustomEvent('voiceSpell',{detail:commands.get(word)||word}));}
  function listen(){
  if(!held||active)return;
  if(!SR){held=false;show('Открой игру в Chrome');return;}
- const r=active=new SR();r.lang='ru-RU';r.continuous=true;r.interimResults=true;
+ const r=active=new SR();r.lang='ru-RU';r.continuous=true;r.interimResults=true;r.maxAlternatives=5;
  show('Подключение…');
  r.onstart=()=>{if(!held){r.stop();return;}show('Слушаю · отпусти R');};
- r.onresult=e=>{const t=Array.from(e.results,x=>x[0].transcript).join(' ').trim();if(t)text=t;};
- r.onerror=e=>{if(['no-speech','aborted'].includes(e.error))return;active=null;held=false;text='';show(e.error==='not-allowed'?'Разреши микрофон в Chrome':'Ошибка речи: '+e.error);};
+ r.onresult=e=>{if(active!==r)return;const last=e.results[e.results.length-1];if(!last)return;const t=last[0].transcript.toLowerCase().replace(/[^а-яёa-z]+/gu,' ').trim();if(t){text=t;show('Слышу: '+t);}};
+ r.onerror=e=>{if(['no-speech','aborted'].includes(e.error))return;active=null;held=false;text='';const errors={'not-allowed':'Разреши микрофон в настройках сайта','audio-capture':'Проверь подключение микрофона',network:'Сервис распознавания недоступен · проверь интернет'};show(errors[e.error]||'Ошибка речи: '+e.error);};
  r.onend=()=>{if(active!==r)return;active=null;if(!held)return finish();if(++retries<=3)setTimeout(listen,250);else{held=false;text='';show('Связь прервана · зажми R снова');}};
  try{r.start()}catch(e){active=null;held=false;show('Ошибка: '+e.name)}
  }

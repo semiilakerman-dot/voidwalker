@@ -1,0 +1,1397 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Магия слова — одиночная 2D action-RPG</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0c16;color:#eef0ff;font:15px/1.45 'Segoe UI',system-ui,sans-serif}
+#app{position:fixed;inset:0;display:grid;place-items:center;background:#05060d;background-image:radial-gradient(60rem 40rem at 70% -10%,rgba(90,60,180,.16),transparent 60%),radial-gradient(50rem 30rem at 10% 110%,rgba(20,90,120,.12),transparent 60%)}
+canvas{display:block;width:100%;height:100%;image-rendering:auto}
+/* панели поверх канваса — центр экрана для ввода */
+#world{position:absolute;inset:0}
+#ui{position:absolute;inset:0;pointer-events:none}
+#top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:auto}
+.chip{background:rgba(8,10,20,.72);border:1px solid rgba(255,215,130,.28);border-radius:10px;padding:7px 11px;font-size:12px;color:#cfd4ee;backdrop-filter:blur(3px)}
+.chip b{color:#ffd782}
+.chip .mono{font-family:Consolas,monospace}
+#hud{background:rgba(8,10,20,.78);border:1px solid rgba(130,170,255,.28);border-radius:10px;padding:9px 13px;min-width:230px;pointer-events:auto}
+#hud .row{display:flex;justify-content:space-between;font-size:12px;color:#b9c1e6;margin:2px 0}
+#hpbar{height:9px;background:#1a1f33;border-radius:5px;overflow:hidden;margin-top:4px}
+#hpfill{height:100%;background:linear-gradient(90deg,#ff5470,#ffad8b);transition:width .12s}
+#bookBtn{cursor:pointer}
+#micbar{height:6px;background:#1a1f33;border-radius:3px;margin-top:4px;width:100%;overflow:hidden}
+#micfill{height:100%;width:0;background:#7dff9e;transition:width .08s}
+#micline{font-size:11px;color:#9fdcae}
+#castPanel{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);width:min(560px,94vw);background:rgba(8,9,22,.9);border:1px solid rgba(255,210,120,.5);border-radius:14px;padding:16px 18px 12px;pointer-events:auto;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.4);display:none;z-index:30}
+#castPanel.on{display:block}
+#castPanel .cap{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:3px;color:#ffd782}
+#castPanel input{width:100%;background:rgba(0,0,0,.25);border:1px solid rgba(255,210,120,.55);border-radius:8px;color:#fff;font:22px/1.4 inherit;padding:9px 12px;outline:none;text-align:center;margin-top:8px}
+#castPanel input:focus{border-color:#ffdf9a;box-shadow:0 0 0 2px rgba(255,215,130,.25)}
+#castErr{height:18px;font-size:12px;color:#ff8a8a;margin-top:5px;text-align:center}
+#castBar{display:flex;gap:10px;margin-top:12px;justify-content:center}
+#castBar button{pointer-events:auto;background:#223;border:1px solid rgba(140,150,255,.4);color:#dfe4ff;border-radius:9px;padding:8px 16px;font-size:13px;cursor:pointer}
+#castBar button.primary{background:linear-gradient(135deg,#6a55e8,#4a35c8);border-color:#7a68ff;font-weight:600}
+#castBar button:hover{filter:brightness(1.15)}
+#castBar button:disabled{opacity:.4;cursor:default;filter:none}
+#waveline{position:absolute;top:6px;height:26px;left:50%;transform:translateX(-50%);width:300px;background:rgba(0,0,0,.3);border-radius:5px;pointer-events:none;display:none}
+#castPanel.on #waveline{display:block}
+#hint{font-size:11px;color:#8b92b8;text-align:center;margin-top:9px}
+#msg{position:absolute;top:13%;left:0;right:0;text-align:center;font-size:19px;color:#ffe9b3;text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none;z-index:25;transition:opacity .4s}
+#teach{position:absolute;inset:0;pointer-events:none;z-index:12}
+#over{position:absolute;inset:0;background:rgba(4,5,12,.88);display:none;place-items:center;z-index:50;pointer-events:auto}
+#over.on{display:grid}
+#overBox{width:min(520px,92vw);background:#0f1222;border:1px solid #ffd782;border-radius:16px;padding:26px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+#overBox h1{color:#ff5470;letter-spacing:4px;font-size:24px;margin:0 0 8px}
+#overBox p{color:#b9c1e6;font-size:14px}
+#choiceBtns{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#choiceBtns button{pointer-events:auto;background:#223;border:1px solid rgba(140,150,255,.4);color:#dfe4ff;border-radius:10px;padding:11px;font-size:14px;cursor:pointer}
+#choiceBtns button:hover{background:#334}
+/* видео-лейбл целей */
+.tag{position:absolute;transform:translate(-50%,-120%);font-size:11px;color:#b9ffc0;background:rgba(0,40,10,.7);border:1px solid #5ac07a;padding:2px 7px;border-radius:99px;pointer-events:none;display:none}
+#book{position:absolute;inset:0;background:rgba(4,5,12,.92);display:none;place-items:center;z-index:45;pointer-events:auto}
+#book.on{display:grid}
+#bookBox{width:min(700px,94vw);height:min(560px,88vh);display:flex;flex-direction:column;background:#0f1222;border:1px solid #ffd782;border-radius:16px;padding:20px;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+#bookBox h2{margin:0 0 10px;color:#ffd782;letter-spacing:2px;font-size:17px}
+#bookList{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:6px}
+#bookList .entry{display:flex;gap:10px;align-items:center;background:#141830;border:1px solid #232a4a;border-radius:9px;padding:8px 11px;font-size:13px;color:#d6dbf0}
+#bookList .entry.closed{opacity:.35}
+#bookList .entry b{min-width:120px}
+#bookList .entry .rank{color:#ffd782;font-family:Consolas;width:30px}
+#bookList .entry .price{color:#8fd0ff;width:38px}
+#bookFooter{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px;color:#8b92b8}
+#bookFooter button{pointer-events:auto;background:#334;border:1px solid #555f8f;color:#dfe4ff;border-radius:9px;padding:7px 14px;cursor:pointer}
+</style>
+<body>
+<div id="app"><canvas id="cv"></canvas></div>
+
+<div id="ui">
+  <div class="tag" id="tagGoblin"></div>
+  <div id="msg"></div>
+  <div id="teach"></div>
+  <div id="top">
+    <div class="chip" id="goalChip"><b>Вывеска</b> · <span class="mono">Открыто <span id="opened">0</span> / 500</span></div>
+    <div id="hud">
+      <div class="row"><span>Илья</span><span id="hpLabel">100 / 100</span></div>
+      <div id="hpbar"><div id="hpfill" style="width:100%"></div></div>
+      <div class="row" style="margin-top:6px"><span>Голос</span><b id="voiceLabel" style="color:#9fd0ff">100</b></div>
+      <div id="micbar"><div id="micfill"></div></div>
+      <div class="row" style="margin-top:6px"><span id="micline">🎙 зажми R — говорить</span><button id="bookBtn" style="pointer-events:auto;background:none;border:none;color:#ffd782;cursor:pointer;font-size:12px">📖 Книга</button></div>
+    </div>
+  </div>
+  <div id="castPanel">
+    <div class="cap"><span>ПРОИЗНЕСИ СЛОВО</span><span id="slowHint">мир замедлен</span></div>
+    <div id="waveline"></div>
+    <input id="wordInp" maxlength="40" autocomplete="off" spellcheck="false" placeholder="напиши, что видишь…">
+    <div id="castErr"></div>
+    <div id="castBar">
+      <button id="btnCancel">Отмена · Esc</button>
+      <button id="btnCast" class="primary">Произнести · ↵</button>
+    </div>
+    <div id="hint">Пробел — писать · Зажми R — сказать голосом. Слова берутся из словаря 500 записей.</div>
+  </div>
+</div>
+
+<div id="over"><div id="overBox">
+  <h1 id="overTitle">ТЬМА ОТСТУПИЛА</h1>
+  <p id="overText"></p>
+  <div id="choiceBtns"></div>
+  <button id="overAgain" style="margin-top:16px;pointer-events:auto;background:#6a55e8;border:none;color:#fff;border-radius:10px;padding:10px 22px;font-size:14px;cursor:pointer">Вернуться</button>
+</div></div>
+
+<div id="book"><div id="bookBox">
+  <h2>КНИГА СЛОВ</h2>
+  <div id="bookList"></div>
+  <div id="bookFooter"><span id="bookCount"></span><button id="bookClose">Закрыть · Esc</button></div>
+</div></div>
+
+<script>
+"use strict";
+/* =========================================================
+   МАГИЯ СЛОВА — одиночный прототип
+   Всё в одном файле: словарь (500), сцена, бой, кат-сцены,
+   ввод текстом (пробел) и голосом (R), мир-таймер.
+   ========================================================= */
+
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function fit(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',fit);fit();
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const TAU=Math.PI*2;
+const nowMs=()=>performance.now();
+
+/* ---------- нормализация текста ---------- */
+function normText(s){
+  return String(s==null?'':s).normalize('NFC').toLowerCase()
+    .replace(/ё/g,'е')
+    .replace(/^[\s.,!?;:"'«»()\[\]{}]+|[\s.,!?;:"'«»()\[\]{}]+$/g,'')
+    .replace(/-+/g,' ').replace(/\s+/g,' ').trim();
+}
+
+/* =========================================================
+   СЛОВАРЬ: 500 записей, компании школ. Каждая:
+   id, name, aliases[], rank (1..5), cd (задержка), cost,
+   school, desc, big (масштабная кат-сцена), color.
+   Внутренний матчинг — по точному совпадению полной фразы
+   (или полному совпадению псевдонима), не по подстроке.
+   ========================================================= */
+const SCHOOLS=['Земля','Пламя','Вода','Лёд','Воздух','Электричество','Растения','Звери','Свет','Тьма','Звук','Время','Пространство','Гравитация','Небесные тела','Дальний космос','Арсенал духов','Разрушение','Транспорт','Машины','Архитектура','Защита','Исцеление','Команды','Миражи','Погода','Руны','Легенды'];
+
+/* Компактная таблица: [имя, aliases, ранг, cd, цена] */
+const D=[
+['Камень','брось камень|камешек',1,1.5,0],
+['Галька','',1,1.5,0],
+['Песок','',1,1.5,0],
+['Глина','',1,1.5,0],
+['Валун','',2,4,0],
+['Гранит','',2,4,0],
+['Скала','',2,4,0],
+['Оползень','',2,4,0],
+['Разлом','',3,9,15],
+['Кварц','',3,9,15],
+['Обсидиан','',3,9,15],
+['Геода','',3,9,15],
+['Каньон','',3,9,15],
+['Землетрясение','',4,22,40],
+['Горный хребет','',4,22,40],
+['Тектоника','',4,22,40],
+['Каменный титан','',5,55,90],
+['Сердце планеты','',5,55,90],
+['Искра','',1,1.5,0],
+['Уголёк','',1,1.5,0],
+['Свеча','',1,1.5,0],
+['Жар','',1,1.5,0],
+['Огонь','пламя',2,4,0],
+['Костёр','',2,4,0],
+['Факел','',2,4,0],
+['Пожар','',2,4,0],
+['Огненный шар','',3,9,15],
+['Лава','',3,9,15],
+['Магма','',3,9,15],
+['Пепел','',3,9,15],
+['Саламандра','',3,9,15],
+['Извержение','',4,22,40],
+['Вулкан','',4,22,40],
+['Феникс','',4,22,40],
+['Огненный смерч','',5,55,90],
+['Второе солнце','',5,55,90],
+['Капля','',1,1.5,0],
+['Лужа','',1,1.5,0],
+['Ручей','',1,1.5,0],
+['Вода','',2,4,0],
+['Волна','',2,4,0],
+['Фонтан','',2,4,0],
+['Пузырь','',2,4,0],
+['Прилив','',2,4,0],
+['Отлив','',3,9,15],
+['Водопад','',3,9,15],
+['Гейзер','',3,9,15],
+['Водоворот','',3,9,15],
+['Водяной купол','',3,9,15],
+['Глубина','',4,22,40],
+['Морской змей','',4,22,40],
+['Штормовой вал','',4,22,40],
+['Цунами','',5,55,90],
+['Океан','',5,55,90],
+['Снежок','',1,1.5,0],
+['Сосулька','',1,1.5,0],
+['Снег','',1,1.5,0],
+['Лёд','',2,4,0],
+['Мороз','',2,4,0],
+['Сугроб','',2,4,0],
+['Град','',2,4,0],
+['Ледяная стена','',2,4,0],
+['Снежная буря','',3,9,15],
+['Заморозка','заморозь',3,9,15],
+['Ледяной мост','',3,9,15],
+['Кристаллизация','',3,9,15],
+['Айсберг','',3,9,15],
+['Лавина','',4,22,40],
+['Метель','',4,22,40],
+['Ледник','',4,22,40],
+['Вечная мерзлота','',5,55,90],
+['Абсолютный ноль','',5,55,90],
+['Ветер','',1,1.5,0],
+['Пёрышко','',1,1.5,0],
+['Порыв','',1,1.5,0],
+['Вихрь','',2,4,0],
+['Попутный ветер','',2,4,0],
+['Встречный ветер','',2,4,0],
+['Воздушный шаг','',2,4,0],
+['Вакуум','',2,4,0],
+['Ураган','',3,9,15],
+['Смерч','',3,9,15],
+['Торнадо','',3,9,15],
+['Циклон','',3,9,15],
+['Антициклон','',3,9,15],
+['Тайфун','',4,22,40],
+['Воздушный разрез','',4,22,40],
+['Стратосфера','',4,22,40],
+['Око бури','',5,55,90],
+['Разрыв небес','',5,55,90],
+['Заряд','',1,1.5,0],
+['Разряд','',1,1.5,0],
+['Ток','',1,1.5,0],
+['Магнит','',1,1.5,0],
+['Молния','удар молнии',2,4,0],
+['Гром','',2,4,0],
+['Молниеотвод','',2,4,0],
+['Полярность','',2,4,0],
+['Электросеть','',2,4,0],
+['Шаровая молния','',3,9,15],
+['Цепная молния','',3,9,15],
+['Гроза','',3,9,15],
+['Перегрузка','',3,9,15],
+['Электромагнитный импульс','',3,9,15],
+['Плазма','',4,22,40],
+['Магнитная буря','',4,22,40],
+['Громовой столп','',4,22,40],
+['Небесный суд','',5,55,90],
+['Сердце грозы','',5,55,90],
+['Семя','',1,1.5,0],
+['Трава','',1,1.5,0],
+['Лист','',1,1.5,0],
+['Пыльца','',1,1.5,0],
+['Корни','',2,4,0],
+['Лоза','',2,4,0],
+['Плющ','',2,4,0],
+['Крапива','',2,4,0],
+['Шипы','',2,4,0],
+['Дуб','',3,9,15],
+['Бамбук','',3,9,15],
+['Лотос','',3,9,15],
+['Споры','',3,9,15],
+['Терновник','',4,22,40],
+['Секвойя','',4,22,40],
+['Джунгли','',4,22,40],
+['Мировое древо','',5,55,90],
+['Пробуждение леса','',5,55,90],
+['Ворон','',1,1.5,0],
+['Лиса','',1,1.5,0],
+['Сова','',1,1.5,0],
+['Ёж','',1,1.5,0],
+['Волк','',2,4,0],
+['Ястреб','',2,4,0],
+['Паук','',2,4,0],
+['Змея','',2,4,0],
+['Кабан','',2,4,0],
+['Медведь','',3,9,15],
+['Орёл','',3,9,15],
+['Барс','',3,9,15],
+['Носорог','',3,9,15],
+['Стая','',3,9,15],
+['Кит','',4,22,40],
+['Кракен','',4,22,40],
+['Грифон','',4,22,40],
+['Дракон','',5,55,90],
+['Левиафан','',5,55,90],
+['Свет','',1,1.5,0],
+['Блик','',1,1.5,0],
+['Вспышка','',1,1.5,0],
+['Светлячок','',1,1.5,0],
+['Зеркало','',1,1.5,0],
+['Луч','',2,4,0],
+['Призма','',2,4,0],
+['Радуга','',2,4,0],
+['Ореол','',2,4,0],
+['Рассвет','',3,9,15],
+['Полдень','',3,9,15],
+['Маяк','',3,9,15],
+['Фотон','',3,9,15],
+['Лазер','',4,22,40],
+['Солнечный ветер','',4,22,40],
+['Корона солнца','',4,22,40],
+['Белая ночь','',5,55,90],
+['Рождение света','',5,55,90],
+['Тень','',1,1.5,0],
+['Мрак','',1,1.5,0],
+['Сумрак','',1,1.5,0],
+['Ночь','',2,4,0],
+['Плащ','',2,4,0],
+['Кошмар','',2,4,0],
+['Призрак','',2,4,0],
+['Воронка теней','',2,4,0],
+['Двойник','',3,9,15],
+['Теневой шаг','',3,9,15],
+['Забвение','',3,9,15],
+['Похищение света','',3,9,15],
+['Тёмный лес','',3,9,15],
+['Полнолуние','',4,22,40],
+['Чёрный плащ','',4,22,40],
+['Бездонная ночь','',4,22,40],
+['Царство теней','',5,55,90],
+['Пожиратель снов','',5,55,90],
+['Шёпот','',1,1.5,0],
+['Свист','',1,1.5,0],
+['Хлопок','',1,1.5,0],
+['Нота','',1,1.5,0],
+['Эхо','',2,4,0],
+['Крик','',2,4,0],
+['Звон','',2,4,0],
+['Колокол','',2,4,0],
+['Барабан','',2,4,0],
+['Камертон','',3,9,15],
+['Тишина','',3,9,15],
+['Резонанс','',3,9,15],
+['Колыбельная','',3,9,15],
+['Аккорд','',3,9,15],
+['Сирена','',4,22,40],
+['Ультразвук','',4,22,40],
+['Симфония','',4,22,40],
+['Реквием','',5,55,90],
+['Последний аккорд','',5,55,90],
+['Миг','',1,1.5,0],
+['Секунда','',1,1.5,0],
+['Память','',1,1.5,0],
+['Замедление','',2,4,0],
+['Ускорение','',2,4,0],
+['Повтор','',2,4,0],
+['Пауза','',2,4,0],
+['Перемотка','',2,4,0],
+['Старение','',3,9,15],
+['Молодость','',3,9,15],
+['Петля времени','',3,9,15],
+['Песочные часы','',3,9,15],
+['Предвидение','',3,9,15],
+['Время','',4,22,40],
+['Парадокс','',4,22,40],
+['Вечность','',4,22,40],
+['Разрыв времени','',5,55,90],
+['Конец эпохи','',5,55,90],
+['Шаг','',1,1.5,0],
+['Сдвиг','',1,1.5,0],
+['Метка','',1,1.5,0],
+['Прыжок','',1,1.5,0],
+['Телепорт','',2,4,0],
+['Портал','',2,4,0],
+['Обмен','',2,4,0],
+['Возврат','',2,4,0],
+['Искажение','',3,9,15],
+['Сжатие','',3,9,15],
+['Расширение','',3,9,15],
+['Коридор','',3,9,15],
+['Лабиринт','',3,9,15],
+['Гиперпрыжок','',4,22,40],
+['Изгнание','',4,22,40],
+['Изнанка','',4,22,40],
+['Складка мира','',5,55,90],
+['Разрыв пространства','',5,55,90],
+['Вес','',1,1.5,0],
+['Лёгкость','',1,1.5,0],
+['Притяжение','',1,1.5,0],
+['Отталкивание','',1,1.5,0],
+['Невесомость','',2,4,0],
+['Давление','',2,4,0],
+['Орбита','',2,4,0],
+['Полёт','',2,4,0],
+['Падение','',2,4,0],
+['Центр масс','',3,9,15],
+['Гравитация','',3,9,15],
+['Антигравитация','',3,9,15],
+['Инерция','',3,9,15],
+['Маятник','',3,9,15],
+['Сверхтяжесть','',4,22,40],
+['Гравитационная волна','',4,22,40],
+['Приливные силы','',4,22,40],
+['Сингулярность','',5,55,90],
+['Гравитационный коллапс','',5,55,90],
+['Звёздная пыль','',1,1.5,0],
+['Метеор','',1,1.5,0],
+['Лунный камень','',1,1.5,0],
+['Спутник','',1,1.5,0],
+['Луч звезды','',1,1.5,0],
+['Комета','',2,4,0],
+['Астероид','',2,4,0],
+['Метеорит','',2,4,0],
+['Планета','',2,4,0],
+['Сатурн','',2,4,0],
+['Марс','',3,9,15],
+['Юпитер','',3,9,15],
+['Нептун','',3,9,15],
+['Луна','',3,9,15],
+['Затмение','',3,9,15],
+['Парад планет','',4,22,40],
+['Метеоритный дождь','',4,22,40],
+['Красный гигант','',4,22,40],
+['Белый карлик','',5,55,90],
+['Сверхновая звезда','сверхновая|взрыв сверхновой',5,55,90],
+['Созвездие','',1,1.5,0],
+['Полярная звезда','',1,1.5,0],
+['Звёздный ветер','',1,1.5,0],
+['Лунный свет','',1,1.5,0],
+['Туманность','',2,4,0],
+['Северное сияние','',2,4,0],
+['Солнечная вспышка','',2,4,0],
+['Пояс астероидов','',2,4,0],
+['Пульсар','',3,9,15],
+['Магнетар','',3,9,15],
+['Нейтронная звезда','',3,9,15],
+['Квазар','',3,9,15],
+['Галактика','',3,9,15],
+['Чёрная дыра','черная бездна',5,55,90],
+['Горизонт событий','',4,22,40],
+['Столкновение галактик','',4,22,40],
+['Большой взрыв','',5,55,90],
+['Тепловая смерть','',5,55,90],
+['Клинок','',1,1.5,0],
+['Кинжал','',1,1.5,0],
+['Стрела','',1,1.5,0],
+['Посох','',1,1.5,0],
+['Цепь','',1,1.5,0],
+['Меч','',2,4,0],
+['Катана','',2,4,0],
+['Копьё','',2,4,0],
+['Лук','',2,4,0],
+['Бумеранг','',2,4,0],
+['Трезубец','',3,9,15],
+['Коса пустоты','',3,9,15],
+['Громовой молот','',3,9,15],
+['Звёздный щит','',3,9,15],
+['Рунная пушка','',3,9,15],
+['Рельсотрон','',4,22,40],
+['Шторм клинков','',4,22,40],
+['Небесный арсенал','',4,22,40],
+['Меч рассвета','',5,55,90],
+['Молот мироздания','',5,55,90],
+['Трещина','',1,1.5,0],
+['Удар','',1,1.5,0],
+['Импульс','',1,1.5,0],
+['Взрыв','взорви',2,4,0],
+['Бомба','взрыв бомбы',2,4,0],
+['Обвал','',2,4,0],
+['Дробление','',2,4,0],
+['Рикошет','',2,4,0],
+['Детонация','',3,9,15],
+['Ударная волна','',3,9,15],
+['Бронелом','',3,9,15],
+['Цепная реакция','',3,9,15],
+['Разрушение','',3,9,15],
+['Распад','',4,22,40],
+['Дезинтеграция','дезинтегрируй',5,55,90],
+['Аннигиляция','',4,22,40],
+['Катаклизм','',5,55,90],
+['Судный день','',5,55,90],
+['Колесо','',1,1.5,0],
+['Вагонетка','',1,1.5,0],
+['Плот','',1,1.5,0],
+['Якорь','',1,1.5,0],
+['Мотоцикл','',2,4,0],
+['Автомобиль','',2,4,0],
+['Грузовик','',2,4,0],
+['Трамвай','',2,4,0],
+['Поезд','состав',3,9,15],
+['Метро','',3,9,15],
+['Локомотив','',3,9,15],
+['Ледокол','',3,9,15],
+['Дирижабль','',3,9,15],
+['Вертолёт','',4,22,40],
+['Самолёт','самолетик',4,22,40],
+['Авиалайнер','корабль|лайнер|океанский лайнер',5,55,90],
+['Космический корабль','',5,55,90],
+['Ковчег','',5,55,90],
+['Пружина','',1,1.5,0],
+['Дрон','',2,4,0],
+['Турбина','',2,4,0],
+['Конвейер','',2,4,0],
+['Лифт','',2,4,0],
+['Пресс','',2,4,0],
+['Бур','',3,9,15],
+['Каток','',3,9,15],
+['Механическая рука','',3,9,15],
+['Генератор','',4,22,40],
+['Реактор','',4,22,40],
+['Колосс','',4,22,40],
+['Орбитальная станция','',5,55,90],
+['Звёздный двигатель','',5,55,90],
+['Ступень','',1,1.5,0],
+['Стена','',2,4,0],
+['Мост','',2,4,0],
+['Колонна','',2,4,0],
+['Арка','',2,4,0],
+['Башня','',3,9,15],
+['Купол','',3,9,15],
+['Ворота','',3,9,15],
+['Оборонительный вал','',3,9,15],
+['Обелиск','',3,9,15],
+['Пирамида','',4,22,40],
+['Крепость','',4,22,40],
+['Замок','',4,22,40],
+['Вавилонская башня','',5,55,90],
+['Небесный город','',5,55,90],
+['Щит','поставь щит',1,1.5,0],
+['Уклонение','',1,1.5,0],
+['Укрытие','',1,1.5,0],
+['Броня','',2,4,0],
+['Барьер','',2,4,0],
+['Защита','',2,4,0],
+['Отражение','',2,4,0],
+['Панцирь','',2,4,0],
+['Стойкость','',3,9,15],
+['Непробиваемость','',3,9,15],
+['Зеркальный щит','',3,9,15],
+['Ледяная броня','',3,9,15],
+['Огненная броня','',3,9,15],
+['Гроза щитов','',4,22,40],
+['Бастион','',4,22,40],
+['Эгида','',4,22,40],
+['Нерушимость','',5,55,90],
+['Последний рубеж','',5,55,90],
+['Лечение','лечи',1,1.5,0],
+['Вдох','',1,1.5,0],
+['Тепло','',1,1.5,0],
+['Исцеление','',2,4,0],
+['Регенерация','',2,4,0],
+['Очищение','',2,4,0],
+['Покой','',2,4,0],
+['Жизнь','',2,4,0],
+['Родник','',3,9,15],
+['Переливание','',3,9,15],
+['Второе дыхание','',3,9,15],
+['Благословение','',3,9,15],
+['Обновление','',3,9,15],
+['Восстановление','',4,22,40],
+['Возрождение','',4,22,40],
+['Источник жизни','',5,55,90],
+['Воскрешение','',5,55,90],
+['Стой','',1,1.5,0],
+['Назад','',1,1.5,0],
+['Беги','',1,1.5,0],
+['Пригнись','',1,1.5,0],
+['Замри','',2,4,0],
+['Усни','',2,4,0],
+['Молчи','',2,4,0],
+['Упади','',2,4,0],
+['Разойдитесь','',2,4,0],
+['Соберитесь','',3,9,15],
+['Отпусти','',3,9,15],
+['Сломайся','',3,9,15],
+['Спрячься','',3,9,15],
+['Откройся','',3,9,15],
+['Вернись','',4,22,40],
+['Подчинись','',4,22,40],
+['Окаменей','',4,22,40],
+['Исчезни','',5,55,90],
+['Рассыпься','',5,55,90],
+['Иллюзия','',1,1.5,0],
+['Мираж','',2,4,0],
+['Голограмма','',2,4,0],
+['Преломление','',2,4,0],
+['Фантом','',2,4,0],
+['Зазеркалье','',2,4,0],
+['Калейдоскоп','',3,9,15],
+['Дежавю','',3,9,15],
+['Гипноз','',3,9,15],
+['Полтергейст','',3,9,15],
+['Театр теней','',4,22,40],
+['Сон','',4,22,40],
+['Ложная луна','',4,22,40],
+['Тысяча лиц','',5,55,90],
+['Перепись реальности','',5,55,90],
+['Дождь','',1,1.5,0],
+['Облако','',1,1.5,0],
+['Туман','',1,1.5,0],
+['Прояснение','',1,1.5,0],
+['Ливень','',2,4,0],
+['Снегопад','',2,4,0],
+['Засуха','',2,4,0],
+['Гололёд','',3,9,15],
+['Песчаная буря','',3,9,15],
+['Ледяной дождь','',3,9,15],
+['Шторм','',3,9,15],
+['Муссон','',4,22,40],
+['Буран','',4,22,40],
+['Красный дождь','',4,22,40],
+['Ураганный фронт','',5,55,90],
+['Небесный потоп','',5,55,90],
+['Знак','',1,1.5,0],
+['Печать','',1,1.5,0],
+['Чернила','',1,1.5,0],
+['Ключ','',1,1.5,0],
+['Искатель','',1,1.5,0],
+['Клеймо','',2,4,0],
+['Проклятие','',2,4,0],
+['Поглощение','',2,4,0],
+['Связь','',2,4,0],
+['Оковы','',3,9,15],
+['Ритуал','',3,9,15],
+['Призыв','',3,9,15],
+['Алхимия','',3,9,15],
+['Развеивание','',4,22,40],
+['Печать безмолвия','',4,22,40],
+['Книга судеб','',4,22,40],
+['Истинное имя','',5,55,90],
+['Первое слово','',5,55,90],
+['Талисман','',1,1.5,0],
+['Перо феникса','',1,1.5,0],
+['Нить судьбы','',1,1.5,0],
+['Рог','',2,4,0],
+['Шлем титана','',2,4,0],
+['Врата снов','',2,4,0],
+['Звёздная кузница','',2,4,0],
+['Лунная арфа','',2,4,0],
+['Химера','',3,9,15],
+['Гидра','',3,9,15],
+['Цербер','',3,9,15],
+['Мантикора','',3,9,15],
+['Жар-птица','',3,9,15],
+['Титан','',4,22,40],
+['Песнь сирен','',4,22,40],
+['Апокалипсис','',4,22,40],
+['Рагнарёк','',5,55,90],
+['Конец света','',5,55,90],
+];
+
+/* соберём записи с цветом школы */
+const SCHOOL_COLORS=['#c9b999','#ff9a5a','#6fc2ff','#9be7ff','#9fe8c0','#ffe38c','#8fdc8f','#c9a06a','#ffef9a','#a99cff','#d7a6e8','#e8d09a','#c9b0ff','#8ab0ff','#e8e0ff','#d19bff','#cfd4ff','#ff7a6a','#ff8b8b','#d0e0ff','#e0c890','#8ff0e0','#8fe8a0','#e8e8f0','#ff9ad6','#aac8ff','#c09bff','#ffc98a'];
+let SPELLS=[];
+D.forEach(function(d,i){
+  const name=d[0];
+  const rank=d[2],cd=d[3],cost=d[4];
+  /* школа: привязываем по рангу — школы по 18 записей, но не ровно */
+  const sch=SCHOOLS[Math.min(SCHOOLS.length-1, Math.floor(i/18))];
+  SPELLS.push({
+    id:'id'+String(i+1).padStart(3,'0'),
+    name:name,
+    aliases:d[1]?d[1].split('|'):[],
+    rank:rank, cd:cd, cost:cost,
+    school:sch, color:SCHOOL_COLORS[Math.min(SCHOOL_COLORS.length-1,Math.floor(i/18))],
+    desc:'Заклинание «'+name+'» школы «'+sch+'».', big:rank>=5
+  });
+});
+/* уникальные ID */
+if(new Set(SPELLS.map(s=>s.id)).size!==SPELLS.length){ throw new Error('словарь: дубли ID'); }
+
+/* карта: нормализованное имя/псевдоним -> id */
+const DICT=new Map();
+SPELLS.forEach(s=>{
+  const keys=[s.name].concat(s.aliases);
+  keys.forEach(k=>{ const n=normText(k); if(n) DICT.set(n,s); });
+});
+function lookup(raw){
+  const n=normText(raw);
+  return DICT.get(n)||null;
+}
+/* Примечание про «Взрыв бомбы»: — это полный псевдоним «Бомбы» (id ...319),
+   «Космический корабль» — отдельная запись. Смотри словарь. */
+
+/* ---------- состояние игрока/мира ---------- */
+const state={
+  hp:100,maxHp:100,voice:100,maxVoice:100,
+  opened:new Set(),         // открытые ID
+  casts:new Map(),          // id -> счётчик применений
+  rankCd:{},                // id -> время до перезарядки
+  rPos:0,                   // координаты героя по X (арена 0..1440)
+  rVy:0,rGrounded:true,     // (прыжок читается из слов, движение по земле)
+  face:1,
+  worldSlow:1,              // множитель времени мира
+  time:0,
+  paused:false,
+  message:null,msgT:0,
+  lessonDone:false, signSaved:false,
+  ending:null, // 'restore'|'seal'
+  fxs:[], enemies:[]
+};
+const ENEMIES=[];
+for(let i=0;i<8;i++) ENEMIES.push({x:rand(400,1400),y:0,hp:50+10*i,max:50+10*i});
+let GOBLIN=null; // объект гоблина: {x,y,alive,letter}
+let SIGN=null;   // вывеска: {x,y,letter,dropped}
+
+/* создание гоблина+вывески — «утро после дождя» */
+function makeIntro(){
+  SIGN={x:1180,y:630,letter:'v',dropped:false};
+  GOBLIN={x:520,y:620,alive:true,held:false,t:0};
+  document.getElementById('opened').textContent=state.opened.size;
+  msg('Утро после дождя. Капли стекают с вывески…',6);
+}
+
+/* ---------- медленные / кат-сцены ---------- */
+/* Массив активных эффектов с обновлением по dt */
+function addFx(fx){ state.fxs.push(fx); }
+
+/* общие шкалы урона по рангу, одиночная цель */
+function rankDmg(p){ return [0,18,35,65,115,200][p]||0; }
+
+/* ---------- кат-сцены (6 подробных постан). Мини-MV на канвасе ---------- */
+
+const FX={};
+
+/* Камень: парабола, сухой стук, 18 урона */
+FX.rock=function(sp,world){
+  // находим ближайшего врага впереди
+  const t=targetAhead();
+  const x0=state.rPos+world.heroX, y0=600;
+  const tx=t?t.x:x0+300;
+  let range=rand(.15,.3),p=rankDmg(sp.rank)&18;
+  if(t) dmgTarget(t,18,sp);
+  // эффект: точка по параболе
+  addFx({type:'rock',t:0,dur:.3,x0, y0, tx,ty:600});
+};
+FX.rock.popup='Камень летит по дуге — два осколка при ударе.';
+FX.rock.play=function(e,dt){
+  const k=e.t; const x=e.x0+(e.tx-e.x0)*k;
+  const y=e.y0-Math.sin(k*TAU)*180;
+  ctx.fillStyle='#b9abc0'; ball(x,y,8);
+  if(k>0.55){ ctx.strokeStyle='#8a8290'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,y+8);ctx.lineTo(x-14,y+18);ctx.moveTo(x,y+8);ctx.lineTo(x+12,y+20);ctx.stroke(); }
+};
+FX.rock.end=function(){ tone(95,.12,32,.045,'triangle'); particles(x?,y?...); };
+
+/* keep helpers */
+let lastPtx=0,lastPty=0;
+function ball(x,y,r){ ctx.fillStyle='#b9abc0'; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill(); }
+
+/* Бомба: три щелчка, раздувание, кольцо, дым */
+FX.bomb={};
+FX.bomb.popup='Бомба. Три щелчка — и кольцо отбрасывает врагов.';
+FX.bomb.play=function(e,dt){
+  const k=e.t; const cx=e.x0,cy=600;
+  const grow=Math.min(1,k/.4);
+  if(k<.4){ // три щелчка
+    const tick=Math.floor(k/.13);
+    ring(cx,cy,10+tick*6,'#ffe9a0',3);
+  }
+  if(k>=.4&&k<.9){
+    ring(cx,cy,20+grow*70,'#ffb060',4);
+    ball(cx,cy,8+grow*30); ctx.fillStyle='#3a2c22'; rune(cx,cy);
+  }
+  if(k>=.9&&k<1){
+    const boom=(k-.9)/.1;
+    ring(cx,cy,40+boom*260,'#ffd782',5*(1-boom)+1);
+  }
+  if(k>=1){ /* smoke */ }
+};
+FX.bomb.end=function(cx,cy){
+  ring(cx,cy,300,'#ffcf8a',4);
+};
+
+/* Поезд: рельсы, состав пересекает 0.9с, увлекает наземных */
+FX.train={};
+FX.train.popup='Поезд. Рельсы вспыхивают — состав проносится по земле.';
+FX.train.play=function(e,dt){
+  const k=e.t/0.9;
+  // рельсы
+  ctx.strokeStyle='#ffd782';ctx.lineWidth=3;
+  for(let i=0;i<2;i++){ ctx.beginPath(); ctx.moveTo(0,620+i*26); ctx.lineTo(W,620+i*26); ctx.stroke(); }
+  const x=lerp(-300,W+300,k);
+  // состав
+  ctx.fillStyle='#d7e3ed'; ctx.fillRect(x-160,540,320,90);
+  ctx.fillStyle='#ff5560'; ctx.fillRect(x-160,540,320,20);
+  ctx.fillStyle='#263354'; for(let i=0;i<4;i++)ctx.fillRect(x-140+i*80,566,46,44);
+  ring(x+40,585,30,'#ffe9a0');
+  // увлёк наземных врагов
+  if(k>0.2&&k<0.85){ state.enemies.forEach(en=>{ if(Math.abs(en.x-x)<240){ en.x+= (en.x>x?1:-1)*40*dt; } }); }
+};
+FX.train.end=function(){ /* искры */ };
+
+/* Авиалайнер: тень, камера вверх, удар с остановкой кадра 70мс, распад */
+FX.liner={};
+FX.liner.popup='Авиалайнер. Падение огромного лайнера — это уже катастрофа.';
+FX.liner.play=function(e,dt){
+  const k=e.t;
+  let camY=0;
+  if(k<0.6){ camY=-sin(k/0.6*Math.PI)*0; } // камера поднимается (визуально: лайнер с неба)
+  const fall=Math.min(1,k/0.9);
+  const y=lerp(-400,600,fall);
+  // тень
+  if(k>0.2&&k<0.5){ ctx.fillStyle='rgba(0,0,20,.3)'; ctx.fillRect(200,628,900,20); }
+  // корпус лайнера (нос вниз)
+  ctx.save();
+  ctx.translate(W/2,y); ctx.rotate(fall*0.15+0.3);
+  ctx.fillStyle='#1a2238'; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(300,60); ctx.lineTo(330,180); ctx.lineTo(-60,160); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ce3847'; ctx.fillRect(-60,120,390,40);
+  ctx.fillStyle='#ffcf89'; ctx.globalAlpha=.8; ctx.fillRect(30,30,20,60); ctx.globalAlpha=1;
+  ctx.restore();
+  if(k>0.9&&k<1.8){ // распад на секции
+    const s=k-0.9;
+    ctx.fillStyle='rgba(255,215,130,'+(.9-s)+')';
+    for(let i=0;i<6;i++){ ctx.beginPath(); ctx.moveTo(200+i*140,540-s*140); ctx.lineTo(320+i*150,560-s*160); ctx.lineTo(260+i*140,600-s*140); ctx.closePath(); ctx.fill(); }
+  }
+};
+FX.liner.end=function(cx,cy){ shake(1); flash(.7); };
+
+/* Дезинтеграция: ирис, линия наведения, столб, трещины, частицы вверх */
+FX.disint={};
+FX.disint.popup='Дезинтеграция. Столб света обращает цели в частицы.';
+FX.disint.play=function(e,dt){
+  const k=e.t;
+  const cx=e.x0;
+  // ирис высоко
+  if(k<0.4){ ring(cx,80,60+k*40,'#fff',4); ring(cx,80,20+k*10,'#cfe0ff',3); }
+  // линия наведения
+  if(k>0.3&&k<0.5){ ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;ctx.setLineDash([6,8]);ctx.beginPath();ctx.moveTo(cx,60);ctx.lineTo(cx,620);ctx.stroke();ctx.setLineDash([]); }
+  // столб
+  if(k>0.5){
+    const g=Math.min(1,(k-0.5)/0.3);
+    ctx.fillStyle='rgba(255,255,255,'+.5*g+')'; ctx.fillRect(cx-8,60+60*(1-g),16,620-60*(1-g));
+    ctx.fillStyle='rgba(140,220,255,'+.9*g+')'; ctx.fillRect(cx-3,60,6,620);
+    // трещины по земле
+    ctx.strokeStyle='#cfe0ff'; ctx.lineWidth=2;
+    for(let i=0;i<5;i++){ ctx.beginPath(); ctx.moveTo(cx,620); ctx.lineTo(cx+rand(-80,80),616); ctx.stroke(); }
+  }
+  if(k>0.8){ // частицы вверх
+    if(Math.random()<.4){ particles.push({x:cx+rand(-40,40),y:592,vx:rand(-40,40),vy:-rand(40,240),t:0,life:rand(.4,1),f:'#cfe0ff'}); }
+  }
+};
+FX.disint.end=function(cx,cy){ flash(.6); tone(200,1,90,.05,'sawtooth'); };
+
+/* Сверхновая: приглушение, звезда, сжатие, пауза, оболочка 0.8с, туманность */
+FX.super={};
+FX.super.popup='Сверхновая звезда. Поле озаряет рождение солнца… и его смерть.';
+FX.super.play=function(e,dt){
+  const cx=W/2,cy=320;
+  const k=e.t;
+  // приглушение (затемнение)
+  if(k<0.5){ ctx.fillStyle='rgba(0,0,10,'+(k)+')'; ctx.fillRect(0,0,W,H); }
+  // пыль стягивается
+  if(k<0.5){
+    for(let i=0;i<40;i++){ const a=i*0.159*2.4, r=lerp(300,8,k/0.5); dot(cx+Math.cos(a)*r, cy+Math.sin(a)*r, 2,'#ffdf9a'); }
+  }
+  // сжатое ядро
+  if(k>=0.5&&k<0.62){ ring(cx,cy,10+k*40,'#fff',3); ball(cx,cy,4); }
+  // пауза
+  if(k>=0.62&&k<0.7){ fill('#fff'); dot(cx,cy,8,'#fff'); }
+  // оболочка 0.8
+  if(k>=0.7){
+    const o=k-0.7, R=o/0.8*W*0.6;
+    ring(cx,cy,R,'#ff9a5a',6);
+    ring(cx,cy,R*0.7,'#ffd782',3);
+    ctx.fillStyle='rgba(255,140,60,'+Math.max(0,0.3-o)+')';
+    ctx.beginPath(); ctx.arc(cx,cy,Math.max(4,R*0.3),0,TAU); ctx.fill();
+    // поражает врагов однажды при контакте
+    if(!e.didHit&&o>0.2){ e.didHit=true; state.enemies.forEach(en=>dmgTarget(en,rankDmg(5),null)); }
+  }
+};
+FX.super.end=function(){ /* туманность: цветное пятно */ cloudy(320); };
+
+/* вспомогательные функции рисования */
+function lerp(a,b,t){ return a+(b-a)*t; }
+function ring(x,y,r,f,w){ ctx.strokeStyle=f;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke(); }
+function dot(x,y,r,f){ ctx.fillStyle=f;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill(); }
+function fill(f){ ctx.fillStyle=f; }
+function rune(cx,cy){ ctx.fillStyle='#3a2c22';ctx.font='bold 20px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('◈',cx,cy-8); }
+function cloudy(cy){ /* потом */ }
+let shakeAmt=0,flashAmt=0;
+function shake(v){ shakeAmt=Math.max(shakeAmt,v); }
+function flash(v){ flashAmt=Math.max(flashAmt,v); }
+
+/* таргет сцены глобальный */
+const globe={heroX:0,heroY:600};
+let heroYoff=600;
+
+/* ---------- большие кат-сцены: блокировка урона + контроль кадра ---------- */
+let cutscene=null; // {fx, cx, dur}
+
+function startCut(fx,world){
+  cutscene={fx:fx, t:0, dur:1.8};
+  msg(FX[fx].popup,1.8);
+  fx.x0=state.rPos+W*0.5; fx.hitDone=false;
+  corpusDefense(); // игрок неуязвим в ролике
+}
+function corpusDefense(){ state.armorT=3; }
+
+/* урон базовый врагам; блокирует кат-сцена */
+function dmgTarget(en,amt,sp){
+  if(cutscene||state.armorT>0) return; // в ролике урон заблокирован (кроме сцен)
+  amt=Math.round(amt);
+  en.hp-=amt;
+  en.flash=0.2;
+  spawnText(en.x,en.y-70,('-'+amt),'#ffb0b0');
+  if(en.hp<=0){ en.dead=1; scoreP=0; burstAt(en.x,en.y,24); }
+}
+function burstAt(x,y,n){ for(let i=0;i<n;i++) particleShell(x,y); }
+function particleShell(x,y){ particles.push({x,y,vx:rand(-160,160),vy:rand(-260,-20),t:0,life:rand(.4,.9),f:'#bf8fff'}); }
+function spawnText(x,y,s,f){
+  tex.push({x,y,s,f,t:0});
+}
+let tex=[],particles=[];
+function scoreP(){}
+
+/* ---------- звук (аудиогруппы) ---------- */
+let AC=null;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+function tone(freq,dur,to,vol,type){
+  const a=audio(); if(!a) return;
+  const o=a.createOscillator(),g=a.createGain();
+  o.type=type||'sine'; o.frequency.value=freq;
+  if(to) o.frequency.exponentialRampToValueAtTime(to,a.currentTime+dur);
+  g.gain.value=vol||.07; g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur);
+  o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+dur);
+}
+
+/* ---------- прослушивание голоса (R): хоld-to-talk ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recHeld=false, rec=null, recActive=false, recBuff='', recLevel=0, recStart=0, allowed=false;
+function requestMicPermission(){
+  if(!SR){ msg('Распознавание речи недоступно — нужен Chrome. Ввод текстом остаётся.'); return; }
+  if(allowed){ msg('Микрофон готов. Зажми R и скажи слово.'); return; }
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      stream.getTracks().forEach(t=>t.stop());
+      allowed=true;
+      msg('Микрофон разрешён. Зажми R и произнеси.','3');
+      document.getElementById('micline').textContent='🎙 зажми R — говорять';
+    }).catch(function(){ msg('Доступ к микрофону запрещён браузером. Используй текстовый ввод (Пробел).'); });
+  }
+}
+function startHold(){
+  if(!allowed){ requestMicPermission(); return; }
+  if(recHeld||recActive) return;
+  if(!SR){ return; }
+  if(!rec){
+    rec=new SR(); rec.lang='ru-RU'; rec.continuous=true; rec.interimResults=true; rec.maxAlternatives=5;
+    rec.onresult=function(ev){
+      let best='';
+      for(let i=ev.resultIndex;i<ev.results.length;i++){ const r=ev.results[i]; if(r.isFinal&&r[0]&&r[0].transcript){ best=r[0].transcript; recBuff=best; break; } }
+      if(!best){ for(let i=ev.results.length-1;i>=0;i--){ if(ev.results[i]&&ev.results[i][0]){ best=ev.results[i][0].transcript; break; } } }
+      document.getElementById('micline').textContent='🎙 слышу: '+best.slice(0,28);
+    };
+    rec.onerror=function(e){ if(e.error==='not-allowed'){ msg('Нет разрешения на микрофон. Закрой вкладку в настройках → Разрешить.'); } recHeld=false;recActive=false; };
+    rec.onend=function(){ recActive=false; if(recHeld){ try{rec.start();}catch(e){} } };
+  }
+  recHeld=true; recBuff=''; recStart=nowMs();
+  document.getElementById('micline').textContent='🎙 ГОВОРИ…';
+  try{ rec.start(); recActive=true; }catch(e){}
+}
+function stopHold(){
+  if(!recHeld) return;
+  recHeld=false;
+  const raw=recBuff; recBuff='';
+  document.getElementById('micline').textContent='🎙 зажми R — сказать';
+  if(rec){ try{ rec.stop(); }catch(e){} }
+  if(raw){ castWord(raw,true); }
+}
+
+/* ---------- ввод слова (текст и голос) ---------- */
+const wordInp=document.getElementById('wordInp');
+const castErr=document.getElementById('castErr');
+const castPanel=document.getElementById('castPanel');
+
+function openCast(){
+  if(state.paused||cutscene) return;
+  castErr.textContent='';
+  wordInp.value='';
+  castPanel.classList.add('on');
+  // замедление мира
+  state.worldSlow=0.25;
+  document.getElementById('slowHint').textContent='мир замедлен ·'+state.worldSlow;
+  wordInp.focus();
+}
+function closeCast(){
+  castPanel.classList.remove('on');
+  state.worldSlow=1;
+}
+function doCast(){
+  const raw=wordInp.value;
+  closeCast();
+  if(raw) castWord(raw,false);
+}
+function castWord(raw,voiceResult){
+  if(state.paused) return;
+  const n=normText(raw);
+  if(!n){ return; }
+  const sp=lookup(n);
+  if(!sp){
+    castErr.textContent='«'+raw+'» не из словаря. Попробуй слово из книги.';
+    msg('Пустота не отвечает на «'+raw+'»','2');
+    return;
+  }
+  // цена голоса
+  const res=resolveCost(sp);
+  if(res.blocked){ msg('Голос слаб, эхо — 20% силы. (или перезарядка «'+res.reason+'»)'); }
+  // перезарядка по ID
+  const timeNow=state.time;
+  if(state.rankCd[sp.id]>timeNow){
+    const left=state.rankCd[sp.id]-timeNow;
+    if(res.blocked) msg(sp.name+' восстанавливается: '+left.toFixed(1)+' c','2');
+    else { castErr.textContent=sp.name+' ещё восстанавливается '+left.toFixed(1)+' с'; }
+    return;
+  }
+  // списание голоса до начислений
+  const eff=(res.blocked?sp.rank>=3:true); // эхо для рангов 3-5 при нехватке
+  const power=res.blocked?0.2:1;
+  // применяем
+  state.rankCd[sp.id]=timeNow+sp.cd;
+  const was=state.opened.has(sp.id);
+  state.opened.add(sp.id);
+  if(!was){ scoreP(); }
+  state.casts.set(sp.id,(state.casts.get(sp.id)||0)+1);
+  if(sp.cost>0&&!res.blocked){ state.voice=Math.max(0,state.voice-sp.cost); }
+  // вывести кат-сцену / обычное действие
+  const kind=FX[sp.name.toLowerCase()]?sp.name.toLowerCase():baseKind(sp);
+  if(sp.big||kind==='disint'||kind==='super'||kind==='liner'||kind==='bomb'||kind==='train'||kind==='rock'){
+    // уникальная постановка
+    const fx=FXDATA[kind]||makeGeneric(sp,power);
+    startNamed(kind,power);
+  } else {
+    genericCast(sp,power);
+  }
+  // голос: начисление +8 за результат
+  document.getElementById('opened').textContent=state.opened.size;
+  const nv=(sp.rank>=3&&res.blocked)?0:8;
+  state.voice=Math.min(100,state.voice+nv);
+  refreshHud();
+  if(!state.lessonDone){ lessonSuccess(sp); }
+}
+
+function resolveCost(sp){
+  // если голос не хватает на стоимость + ранг 3-5 -> эхо
+  if(sp.cost>0 && state.voice<sp.cost && sp.rank>=3){
+    return {blocked:true, reason:'не хватает голоса'};
+  }
+  return {blocked:false};
+}
+
+/* ---------- базовый исполнитель: разделение урона по рангу ---------- */
+const FXDATA={rock:FX.rock,bomb:FX.bomb,train:FX.train,liner:FX.liner,disint:FX.disint,super:FX.super};
+
+function baseKind(sp){
+  // решаем тип действия по школе/рангу
+  const r=sp.rank;
+  switch(sp.school){
+    case 'Земля': return r<=1?(Math.random()<.5?'rock':'generic'):r<=3?'quake':'quake';
+    case 'Пламя': return r<=2?'fire':'fire';
+    case 'Вода': return 'water';
+    case 'Лёд': return 'ice';
+    case 'Воздух': return 'wind';
+    case 'Электричество': return 'bolt';
+    case 'Растения': return 'root';
+    case 'Звери': return 'beast';
+    case 'Свет': return 'light';
+    case 'Тьма': return 'dark';
+    case 'Звук': return 'bell';
+    case 'Время': return 'time';
+    case 'Пространство': return 'space';
+    case 'Гравитация': return 'gravity';
+    case 'Небесные тела': return 'star';
+    case 'Дальний космос': return 'cosmos';
+    case 'Арсенал духов': return 'blade';
+    case 'Разрушение': return 'boom';
+    case 'Транспорт': return 'train';
+    case 'Машины': return 'machine';
+    case 'Архитектура': return 'structure';
+    case 'Защита': return 'shield';
+    case 'Исцеление': return 'heal';
+    case 'Команды': return 'command';
+    case 'Миражи': return 'mirage';
+    case 'Погода': return 'weather';
+    case 'Руны': return 'rune';
+    case 'Легенды': return 'legend';
+  }
+  return 'generic';
+}
+
+/* Внешний маппинг для шести постановок + общих */
+function startNamed(kind,power){
+  cutscene={kind:kind,t:0,dur:1.6,power:power};
+  corpusDefense();
+}
+function genericCast(sp,power){
+  // наносим урон каждой цели из ближних, деля бюджет ранга
+  const budget=rankDmg(sp.rank)*power;
+  const near=state.enemies.slice().sort((a,b)=>a.gone?0:0).slice(0,Math.min(8,state.enemies.length));
+  let hits=0;
+  near.forEach(en=>{ if(!en.dead){ hits++; } });
+  if(hits===0){ spawnText(state.rPos+W*0.5,560,'…',sp.color); }
+  const per=hits?Math.floor(budget/hits):0;
+  near.forEach(en=>{ if(!en.dead) dmgTarget(en,per,sp); });
+  // контроль/лечение по ajаданной школе
+  if(sp.rank===1&&sp.cost===0){ /* базовая единица голоса не списывается */ }
+  // бонус: начисление голоса и прокачка открытий
+  scoreP();
+}
+
+/* ---------- цели ---------- */
+function targetAhead(){
+  const hx=state.rPos+W*0.5;
+  let best=null, bestD=1e9;
+  state.enemies.forEach(en=>{
+    if(en.dead) return;
+    const ahead = (en.x>=hx)===(state.face===1) ? true : (en.x<hx);
+    const d=Math.abs(en.x-hx);
+    if(d<bestD){ bestD=d; best=en; }
+  });
+  return best;
+}
+/* ---------- мир: урок ---------- */
+function lessonSuccess(sp){
+  state.lessonDone=true;
+  msg('✦ Первое слово ✦ Чернила сложились в запись «'+sp.name+'». Управление вернулось.','3.5');
+}
+function lessonHit(){} // гоблин: если победить/отпугнуть/отвлечь и подобрать букву
+
+/* hier helpers */
+function refreshHud(){
+  document.getElementById('hpfill').style.width=Math.max(0,state.hp)+'%';
+  document.getElementById('hpLabel').textContent=state.hp+' / '+state.maxHp;
+  document.getElementById('voiceLabel').textContent=Math.round(state.voice);
+  document.getElementById('micfill').style.width=(state.voice/state.maxVoice*100)+'%';
+}
+
+/* ---------- рендер: сцена (минималистичная живопись) ---------- */
+function drawScene(){
+  const t=state.time;
+  // небо утро после дождя
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#8fb0d0');
+  g.addColorStop(.5,'#cfe0ea');
+  g.addColorStop(.8,'#b7b7c8');
+  g.addColorStop(1,'#1a1a2e');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // далёкие холмы
+  fill('#5b7a8a'); ctx.fillRect(0,H*.62,W,10);
+  fill('#4a5f6e'); ctx.beginPath(); for(let x=0;x<=W;x+=20){ ctx.lineTo(x,H*0.6-Math.sin(x*0.004+t*0.1)*12); } ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+  // трава
+  fill('#3d4f3a'); ctx.fillRect(0,H*.68,W,H);
+  // мокрая земля, блики
+  fill('#2a3a2a'); ctx.fillRect(0,H*.74,W,10);
+  // камни / деревья схематично
+  for(let i=0;i<5;i++){ const x=i*W*.2+30; fill('#4a4658'); ctx.beginPath();ctx.arc(x,H*.66,8,0,TAU);ctx.fill(); }
+  // герой (Илья — силуэт)
+  drawHero();
+  // враги
+  state.enemies.forEach(drawEnemy);
+  // вывеска
+  drawSign();
+  // гоблин
+  drawGoblin();
+  // эффекты частиц
+  particles.forEach(p=>{ p.t+=1/60; const a=Math.max(0,1-p.t/p.life); dot(p.x+p.vx*p.t,p.y+p.vy*p.t+0.5*980*p.t*p.t,2,'rgba(191,143,255,'+a+')'); });
+  particles=particles.filter(p=>p.t<p.life);
+  // всплывающий текст
+  if(!texT){ } tex.forEach(tt=>{ tt.t+=1/60; ctx.fillStyle=tt.f;ctx.font='bold 15px inherit';ctx.textAlign='center';ctx.fillText(tt.s,tt.x,tt.y-tt.t*30); }); tex=tex.filter(tt=>tt.t<1);
+}
+let texT=null; // placeholder defined above as tex via let
+
+function drawHero(){
+  const x=state.rPos+W*0.4, y=H*0.72;
+  state.face=state.face||1;
+  // тело: куртка ночного неба, красная лента
+  ctx.fillStyle='#1c1f33'; // куртка
+  ctx.beginPath(); ctx.ellipse(x,y-30,18,36,0,0,TAU); ctx.fill();
+  // голова
+  ctx.fillStyle='#e8dcc8'; ctx.beginPath(); ctx.arc(x,y-74,14,0,TAU); ctx.fill();
+  // волосы — неровная чёлка
+  ctx.fillStyle='#1a1a2a';
+  ctx.beginPath(); ctx.arc(x,y-80,14,Math.PI,TAU); ctx.fill();
+  // глаза серые, спокойное лицо
+  ctx.fillStyle='#6a6a7a'; ctx.fillRect(x-6,y-76,4,2); ctx.fillRect(x+2,y-76,4,2);
+  // красная лента на запястье
+  ctx.strokeStyle='#ff5e7a'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x+16,y-38); ctx.lineTo(x+32,y-26); ctx.stroke();
+  // дыхание — лёгкое покачивание
+  ctx.save(); ctx.translate(0,Math.sin(state.time*1.6)*1.6); 
+  ctx.restore(); // показано выше
+  // ноги
+  ctx.fillStyle='#141a2a'; ctx.fillRect(x-14,y+4,10,14); ctx.fillRect(x+4,y+4,10,14);
+}
+function drawEnemy(en){
+  if(en.dead) return;
+  const x=en.x, y=H*0.72;
+  en.flash=Math.max(0,(en.flash||0)-1/60);
+  ctx.fillStyle= en.flash>0?'#ff8090':'#3a2f55';
+  // чернильный дух — пятно
+  ctx.beginPath(); ctx.ellipse(x,y-40,26,30,0,0,TAU); ctx.fill();
+  // глаза
+  ctx.fillStyle='#ff3355'; ctx.beginPath(); ctx.arc(x-9,y-46,4,0,TAU);ctx.arc(x+9,y-46,4,0,TAU);ctx.fill();
+  // шплинты-шляпки
+  ctx.fillStyle='#22224a'; for(let i=0;i<3;i++){ ctx.beginPath(); ctx.arc(x-14+i*14,y-64,5,0,TAU); ctx.fill(); }
+  // HP bar
+  const w=44, hp=v=>w*Math.max(0,v/ (en.max||100));
+  ctx.fillStyle='#1a1a2a'; ctx.fillRect(x-w/2,y-92,w,4);
+  ctx.fillStyle='#ff6a7a'; ctx.fillRect(x-w/2,y-92,hp(en.hp),4);
+}
+function drawSign(){
+  if(!SIGN) return;
+  const x=SIGN.x,y=H*0.4;
+  // сорванная вывеска, капли
+  ctx.fillStyle='#5a3a2a'; ctx.fillRect(x-60,y,120,56);
+  ctx.fillStyle='#3a2518'; ctx.fillRect(x-60,y,120,9); ctx.fillRect(x-60,y+48,120,8);
+  // надпись
+  ctx.fillStyle='#e8d8c0'; ctx.font='bold 13px inherit'; ctx.textAlign='center';
+  ctx.fillText('Открыто', x, y+24);
+  ctx.fillText(String(state.opened.size)+'/500', x, y+42);
+  // капли
+  ctx.strokeStyle='rgba(120,160,200,.7)'; ctx.lineWidth=1.5;
+  for(let i=0;i<3;i++){ const d=droplets[i]; ctx.beginPath(); ctx.moveTo(x-40+i*30,y+60); ctx.lineTo(x-40+i*30+d.y*0.3,y+64+d.y); ctx.stroke(); }
+}
+let droplets=[{y:0},{y:0},{y:0}];
+function drawGoblin(){
+  if(!GOBLIN||!GOBLIN.alive) return;
+  const x=GOBLIN.x,y=H*0.72;
+  GOBLIN.t+=1/60;
+  ctx.fillStyle='#3f5a3a';
+  ctx.beginPath(); ctx.ellipse(x,y-28,14,18,0,0,TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(x,y-50,11,0,TAU); ctx.fill();
+  ctx.fillStyle='#2a3a2a'; ctx.beginPath(); ctx.moveTo(x-12,y-56);ctx.lineTo(x-22,y-64);ctx.lineTo(x-10,y-62);ctx.closePath();ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x+12,y-56);ctx.lineTo(x+22,y-64);ctx.lineTo(x+10,y-62);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ff4848'; ctx.beginPath(); ctx.arc(x-4,y-49,2,0,TAU);ctx.arc(x+4,y-49,2,0,TAU);ctx.fill();
+  // буква, которую украл
+  if(GOBLIN.held){ ctx.fillStyle='#fff'; ctx.font='bold 15px inherit';ctx.textAlign='center'; ctx.fillText('v',x,y-78); }
+}
+
+/* ---------- кат-сцены update : FX ---------- */
+function updateFX(dt){
+  if(cutscene){
+    cutscene.t+=dt;
+    ctx.save();
+    const fx=FXDATA[cutscene.kind];
+    if(fx&&fx.play) fx.play(cutscene,dt);
+    if(cutscene.t>=cutscene.dur){
+      if(fx&&fx.end) fx.end();
+      cutscene=null;
+      state.worldSlow=1;
+    }
+    ctx.restore();
+    return;
+  }
+  // обычные эффекты
+}
+function drawFxQueue(){}
+
+/* =========================================================
+   ГЛАВНЫЙ ЦИКЛ
+   ========================================================= */
+let lastMs=performance.now();
+function frame(ms){
+  requestAnimationFrame(frame);
+  let rdt=(ms-lastMs)/1000; lastMs=ms;
+  rdt=Math.min(rdt,.05);
+  const baseDt=rdt;
+  const dt=baseDt*(state.worldSlow)*(state.paused?0:1);
+  state.time+=dt;
+
+  // движение героя (A/D)
+  collectInput();
+
+  ctx.save();
+  if(shakeAmt>0){ ctx.translate((Math.random()-.5)*shakeAmt*8,(Math.random()-.5)*shakeAmt*8); shakeAmt=Math.max(0,shakeAmt-dt*2); }
+  drawScene();
+  updateFX(dt);
+  // flash-оверлей
+  if(flashAmt>0){ ctx.fillStyle='rgba(255,255,255,'+flashAmt+')'; ctx.fillRect(0,0,W,H); flashAmt=Math.max(0,flashAmt-dt*2.5); }
+  // затемнение мира при открытой панели ввода 42%
+  if(castPanel.classList.contains('on')){ ctx.fillStyle='rgba(5,8,18,.42)'; ctx.fillRect(0,0,W,H); }
+  ctx.restore();
+
+  // мик-уровень (декоративный)
+  if(recHeld){ document.getElementById('micfill').style.width=Math.min(100,(nowMs()-recStart)/600*100)+'%'; }
+
+  refreshHud();
+}
+
+function collectInput(){
+  if(state.paused||castPanel.classList.contains('on')) return;
+  const sp=11;
+  if(keyA) state.rPos-=sp; if(keyD) state.rPos+=sp;
+  if(keyD) state.face=1; if(keyA) state.face=-1;
+  state.rPos=clamp(state.rPos,-W*0.2,W*0.2);
+}
+
+/* ---------- ввод с клавиатуры ---------- */
+let keyA=false,keyD=false;
+window.addEventListener('keydown',function(e){
+  if(e.code==='Space'){
+    if(castPanel.classList.contains('on')){ e.preventDefault(); return; }
+    e.preventDefault();
+    if(!e.repeat) openCast();
+    return;
+  }
+  if(e.code==='KeyR'||e.code==='KeyК'){
+    e.preventDefault();
+    if(state.paused) return;
+    if(e.repeat) return;
+    if(!recHeld) startHold();
+    return;
+  }
+  if(e.code==='Escape'){
+    if(castPanel.classList.contains('on')){ closeCast(); return; }
+    if(document.getElementById('book').classList.contains('on')){ toggleBook(false); return; }
+    if(state.paused){ unpause(); return; }
+    pauseGame();
+    return;
+  }
+  if(e.code==='ArrowLeft'||e.code==='KeyA') keyA=true;
+  if(e.code==='ArrowRight'||e.code==='KeyD') keyD=true;
+});
+window.addEventListener('keyup',function(e){
+  if(e.code==='KeyR'||e.code==='KeyК'){ stopHold(); }
+  if(e.code==='ArrowLeft'||e.code==='KeyA') keyA=false;
+  if(e.code==='ArrowRight'||e.code==='KeyD') keyD=false;
+});
+wordInp.addEventListener('keydown',function(e){
+  e.stopPropagation();
+  if(e.key==='Enter'){ doCast(); }
+  if(e.key==='Escape'){ closeCast(); }
+});
+document.getElementById('btnCancel').onclick=closeCast;
+document.getElementById('btnCast').onclick=doCast;
+document.getElementById('bookBtn').onclick=()=>toggleBook(true);
+document.getElementById('bookClose').onclick=()=>toggleBook(false);
+document.getElementById('overAgain').onclick=restart;
+
+function toggleBook(open){
+  const b=document.getElementById('book');
+  b.classList.toggle('on',open);
+  if(open) listBook();
+  else if(state.paused) unpause();
+}
+function listBook(){
+  const list=document.getElementById('bookList'); list.innerHTML='';
+  SPELLS.forEach(s=>{
+    const opened=state.opened.has(s.id);
+    const div=document.createElement('div');
+    div.className='entry'+(opened?'':' closed');
+    div.innerHTML='<span class="rank">'+s.rank+'</span><b style="color:'+(opened?s.color:'#777')+'">'+s.name+'</b>'+
+      '<span class="price">'+(opened?(s.cost>0?s.cost+'⚡':''):'?')+'</span>'+
+      '<span class="mono" style="flex:1">'+(opened?s.desc:'• закрыто •')+'</span>'+
+      '<span>'+ (opened?('применений: '+(state.casts.get(s.id)||0)):'') +'</span>';
+    list.appendChild(div);
+  });
+  document.getElementById('bookCount').textContent=state.opened.size+' / 500 открыто';
+}
+function pauseGame(){ state.paused=true; document.getElementById('overTitle').textContent='ПАУЗА'; document.getElementById('overText').textContent='Мир замер. Пробел — слово, R — голос, Книга — просмотр открытых.'; document.getElementById('choiceBtns').innerHTML=''; document.getElementById('over').classList.add('on'); }
+function unpause(){ state.paused=false; document.getElementById('over').classList.remove('on'); }
+
+let ended=false;
+function endingScreen(good){
+  ended=true;
+  document.getElementById('overTitle').textContent=good?'РАССВЕТ':'ТЬМА ВЗЯЛА СВОЁ';
+  document.getElementById('overText').textContent=good
+    ?'Ты вернул имена жителям Toll... В деревне слышен смех, чернила отступают. Свободное исследование сохранено.'
+    :'Ты запечатал архив, но имена остались стёрты. Деревня молчит. Прогресс сохранён.';
+  document.getElementById('choiceBtns').innerHTML='';
+  document.getElementById('over').classList.add('on');
+}
+function showMessage(s,sec){ msg(s,sec||2); }
+let mess;
+function msg(s,sec){
+  const m=document.getElementById('msg');
+  m.textContent=s; m.style.opacity=1;
+  clearTimeout(mess); mess=setTimeout(()=>{ m.style.opacity=0; }, (sec||2)*1000);
+}
+
+/* msg placeholder fix (совместимость) */
+function restart(){
+  state.hp=state.maxHp=100; state.voice=100;
+  state.enemies.forEach(en=>{ en.hp=en.max; en.dead=0; });
+  GOBLIN.alive=true; SIGN.dropped=false;
+  state.lessonDone=false;
+  ended=false;
+  document.getElementById('over').classList.remove('on');
+  msg('Илья снова в долине чернил.','3');
+}
+
+/* ---------- старт ---------- */
+makeIntro();
+refreshHud();
+requestAnimationFrame(frame);
+
+/* фикс конфликта имён: у нас было let tex выше и drawScene использует tex как массив */
+</script>
+</body>
+</html>
