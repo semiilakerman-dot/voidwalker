@@ -1353,7 +1353,7 @@ document.getElementById('again').addEventListener('click',restartGame);
 
 addEventListener('keydown',function(e){
   if(e.code==='Space'){ e.preventDefault(); if(menuOpen) closeMenu(false); else openMenu(); return; }
-  if(e.code==='KeyR'){ if(e.repeat) return; if(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return; e.preventDefault(); if(micHeld) stopListening(); else startListening(); return; }
+  if(e.code==='KeyR') return;
   keys[e.code]=true;
 });
 addEventListener('keyup',function(e){
@@ -1714,11 +1714,11 @@ function holdVoice(){
  function listen(){
  if(!held||active)return;
  if(!SR){held=false;show('Открой игру в Chrome');return;}
- const r=active=new SR();r.lang='en-US';r.continuous=true;r.interimResults=true;r.maxAlternatives=5;
+ const r=active=new SR();r.lang='ru-RU';r.continuous=true;r.interimResults=true;r.maxAlternatives=5;
  show('Подключение…');
  r.onstart=()=>{if(!held){r.stop();return;}show('Слушаю · отпусти R');};
- r.onresult=e=>{if(active!==r)return;const last=e.results[e.results.length-1];if(!last)return;const variants=Array.from(last,x=>x.transcript.toLowerCase().replace(/[^a-z]+/g,' ').trim());const t=variants.find(v=>commands.has(v))||variants[0];if(t){text=t;show('Слышу: '+t);}};
- r.onerror=e=>{if(['no-speech','aborted'].includes(e.error))return;active=null;held=false;text='';show(e.error==='not-allowed'?'Разреши микрофон в Chrome':'Ошибка речи: '+e.error);};
+ r.onresult=e=>{if(active!==r)return;const last=e.results[e.results.length-1];if(!last)return;const t=last[0].transcript.toLowerCase().replace(/[^а-яёa-z]+/gu,' ').trim();if(t){text=t;show('Слышу: '+t);}};
+ r.onerror=e=>{if(['no-speech','aborted'].includes(e.error))return;active=null;held=false;text='';const errors={'not-allowed':'Разреши микрофон в настройках сайта','audio-capture':'Проверь подключение микрофона',network:'Сервис распознавания недоступен · проверь интернет'};show(errors[e.error]||'Ошибка речи: '+e.error);};
  r.onend=()=>{if(active!==r)return;active=null;if(!held)return finish();if(++retries<=3)setTimeout(listen,250);else{held=false;text='';show('Связь прервана · зажми R снова');}};
  try{r.start()}catch(e){active=null;held=false;show('Ошибка: '+e.name)}
  }
